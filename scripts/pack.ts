@@ -22,9 +22,11 @@ for (const [name, v] of Object.entries(root.optionalDependencies)) {
   dirs.push(dir);
 }
 for (const dir of [...dirs, "."]) {
-  const [packed] = JSON.parse(
+  const packs = Object.values<{filename: string; size: number; integrity: string; files: {path: string}[]}>(JSON.parse(
     execFileSync("npm", ["pack", "./" + dir, "--ignore-scripts", "--json"], { encoding: "utf8" }),
-  );
+  ));
+  assert.equal(packs.length, 1);
+  const [packed] = packs;
   assert.ok(pkg(dir).files.every((f) => packed.files.some((item: {path:string}) => item.path === f)));
   console.log(packed.filename, packed.size, packed.integrity);
 }
