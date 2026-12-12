@@ -1,5 +1,6 @@
 use napi::{Error, Result, Status, bindgen_prelude::Uint32Array};
 use napi_derive::napi;
+use std::sync::OnceLock;
 
 fn invalid(msg: &str) -> Error {
     Error::new(Status::InvalidArg, msg.to_owned())
@@ -69,13 +70,33 @@ fn root(p: &mut [u32], mut x: usize) -> usize {
     x
 }
 // Weak components: union endpoints without materializing a transpose.
-fn groups(o: &[u32], a: &[u32]) -> Components {
+#[derive(Clone)]
+struct Partition {
+    labels: Vec<u32>,
+    sizes: Vec<u32>,
+}
+
+impl From<Partition> for Components {
+    fn from(part: Partition) -> Self {
+        Self {
+            count: part.sizes.len() as u32,
+            labels: part.labels.into(),
+            sizes: part.sizes.into(),
+        }
+    }
+}
+
+fn groups(o: &[u32], a: &[u32]) -> Partition {
     let n = o.len() - 1;
     let mut p: Vec<_> = (0..n as u32).collect();
     let mut size = vec![1u32; n];
     for (x, w) in o.windows(2).enumerate() {
         let mut u = root(&mut p, x);
         for &y in &a[w[0] as usize..w[1] as usize] {
+            // A direct child already belongs to this component.
+            if p[y as usize] as usize == u {
+                continue;
+            }
             let mut v = root(&mut p, y as usize);
             if u == v {
                 continue;
@@ -100,17 +121,14 @@ fn groups(o: &[u32], a: &[u32]) -> Components {
             size[r]
         })
         .collect();
-    Components {
-        count: sizes.len() as u32,
-        labels: labels.into(),
-        sizes: sizes.into(),
-    }
+    Partition { labels, sizes }
 }
 
 #[napi]
 pub struct DfsGraph {
     o: Vec<u32>,
     a: Vec<u32>,
+    partition: OnceLock<Partition>,
 }
 #[napi]
 impl DfsGraph {
@@ -120,7 +138,11 @@ impl DfsGraph {
     }
     #[napi]
     pub fn connected_components(&self) -> Components {
-        groups(&self.o, &self.a)
+        // Cache only Rust storage. JS may mutate any previously returned arrays.
+        self.partition
+            .get_or_init(|| groups(&self.o, &self.a))
+            .clone()
+            .into()
     }
 }
 #[napi]
@@ -128,7 +150,11 @@ pub fn create_dfs_graph(offsets: Uint32Array, neighbors: Uint32Array) -> Result<
     let o = offsets.to_vec();
     let a = neighbors.to_vec();
     validate(&o, &a)?;
-    Ok(DfsGraph { o, a })
+    Ok(DfsGraph {
+        o,
+        a,
+        partition: OnceLock::new(),
+    })
 }
 #[napi]
 pub fn dfs_traversal(
@@ -142,5 +168,5 @@ pub fn dfs_traversal(
 #[napi]
 pub fn connected_components(offsets: Uint32Array, neighbors: Uint32Array) -> Result<Components> {
     validate(&offsets, &neighbors)?;
-    Ok(groups(&offsets, &neighbors))
+    Ok(groups(&offsets, &neighbors).into())
 }

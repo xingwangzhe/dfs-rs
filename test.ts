@@ -77,3 +77,8 @@ for (const n of [63, 64, 65, 127, 128, 129]) {
   check(rows);
 }
 console.log("OK: 6 bit-boundary graphs at every start");
+const cached = createDfsGraph(u([0, 1, 1, 1]), u([1]));
+const first = cached.connectedComponents();
+first.labels.fill(99);
+first.sizes.fill(99);
+assert.deepEqual(cached.connectedComponents(), { count: 2, labels: u([0, 0, 1]), sizes: u([2, 1]) });

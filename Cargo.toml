@@ -17,5 +17,6 @@ napi-build = "2.7.0"
 
 [profile.release]
 strip = "symbols"
-lto = "thin"
+opt-level = 3
+lto = "fat"
 codegen-units = 1
