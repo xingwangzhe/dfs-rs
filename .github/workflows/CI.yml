@@ -39,8 +39,17 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --release -- -D warnings
       - if: matrix.abi == 'linux-x64-musl'
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: node scripts/build.js ${{ matrix.target }}
+        # Ubuntu musl-gcc lacks a matching libgcc_s for dynamic Rust cdylibs.
+        # Build with the Alpine toolchain, then load in a fresh Node Alpine image.
+        run: |
+          docker run --rm -v "$PWD:/pkg" -w /pkg rust:alpine sh -ec '
+            apk add --no-cache build-base
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=-crt-static"
+            cargo build --release --locked --target x86_64-unknown-linux-musl
+            cp target/x86_64-unknown-linux-musl/release/libdfs_rs.so dfs-rs.linux-x64-musl.node
+          '
+      - if: matrix.abi != 'linux-x64-musl'
+        run: node scripts/build.js ${{ matrix.target }}
       - if: matrix.abi != 'linux-x64-musl'
         run: node test.js
       - if: matrix.abi == 'linux-x64-musl'

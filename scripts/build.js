@@ -15,7 +15,9 @@ const suffix = {
 if (!suffix) throw Error("Unsupported target: " + target);
 const env = { ...process.env };
 if (target.endsWith("-musl")) {
-  env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER = "musl-gcc";
+  if (host !== target && !env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER) {
+    throw Error("Build on Alpine or set a complete musl linker with libgcc_s (see CI.yml)");
+  }
   env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS = "-C target-feature=-crt-static";
 }
 const lib = target.includes("windows")

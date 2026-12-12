@@ -31,3 +31,15 @@ The implementation uses CSR directly instead of converting to petgraph 0.8.3. It
 CI.yml builds the six listed platform packages (Linux x64 glibc / musl, Linux arm64 glibc, macOS x64 / arm64, Windows x64 MSVC). Linux glibc builds target modern systems; older glibc hosts may need to compile locally. The ESM loader uses createRequire only to load the native binary.
 
 Push and PR runs test and pack only. Download npm-tarballs and verify their hashes. First release: an authorized npm maintainer must publish the six platform tarballs first and the root tarball last. Configure npm trusted publishing for all seven existing packages, owner xingwangzhe, repo dfs-rs, workflow CI.yml. Later releases require updating Cargo.toml, Cargo.lock, the seven manifests and the exact optional dependency pins, then manually dispatching CI.yml on main with publish enabled. Never commit credentials.
+
+### CSR comparison on FriendLinks
+
+A separate Rust-only harness used the same 31,733 vertices and 67,224 undirected edges (134,448 row entries) as the FriendLinks fixture. Each of three release-mode runs rotated the method order over 30 starting vertices after three warmups. Each measured traversal visited 29,250 vertices. Timings below are medians of the three run medians, in microseconds, on one i7-1260P; no JS binding overhead is included.
+
+| Operation | CSR cursor | petgraph 0.8.3 Csr + Dfs |
+|---|---:|---:|
+| Prepare from existing unsorted CSR | 89.2 | 2095.5 |
+| Repeated traversal | 826.5 | 898.4 |
+| Prepare + first traversal | 1015.9 | 2944.9 |
+
+The cursor copies and validates the arrays for reuse. The petgraph adapter expands and sorts rows for `Csr::from_sorted_edges`, restoring isolated nodes. Its reachable sets matched but its order differed for all 30 starts, so it cannot replace recursive-order traversal as tested. The steady-state cursor medians ranged from 805.6 to 939.5 µs; petgraph ranged from 883.4 to 1012.9 µs. The intervals overlap. The stronger reason to avoid conversion is the different order and setup cost. This comparison is distinct from the synthetic JS benchmark above.
