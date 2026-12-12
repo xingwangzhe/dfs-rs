@@ -28,6 +28,79 @@ jobs:
     runs-on: ${{ matrix.host }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - run: bun run bridge
+      - run: git diff --exit-code -- index.js
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+          components: rustfmt, clippy
+      - if: matrix.abi == 'linux-x64-gnu'
+        run: |
+          bun install --cwd tooling --frozen-lockfile --ignore-scripts
+          bun run check
+          cargo fmt --check
+          cargo clippy --locked --release -- -D warnings
+      - if: matrix.abi == 'linux-x64-musl'
+        # Ubuntu musl-gcc lacks a matching libgcc_s for dynamic Rust cdylibs.
+        # Build with the Alpine toolchain, then load in a fresh Node Alpine image.
+        run: |
+          docker run --rm -v "$PWD:/pkg" -w /pkg rust:alpine sh -ec '
+            apk add --no-cache build-base
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=-crt-static"
+            cargo build --release --locked --target x86_64-unknown-linux-musl
+            cp target/x86_64-unknown-linux-musl/release/libdfs_rs.so dfs-rs.linux-x64-musl.node
+          '
+      - if: matrix.abi != 'linux-x64-musl'
+        run: bun scripts/build.ts ${{ matrix.target }}
+      - if: matrix.abi != 'linux-x64-musl'
+        run: node test.ts
+      - if: matrix.abi == 'linux-x64-musl'
+        run: docker run --rm -v "$PWD:/pkg:ro" -w /pkg node:24-alpine node test.ts
+      - if: matrix.abi == 'linux-x64-gnu'
+        run: bun test.ts
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: native-${{ matrix.abi }}
+          path: dfs-rs.${{ matrix.abi }}.node
+          if-no-files-found: error
+  pack:
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          pattern: native-*
+          merge-multiple: true
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - run: bun run bridge
+      - run: node scripts/pack.ts
+      - run: node scripts/smoke.ts
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: npm-tarballs
+          path: '*.tgz'
+          if-no-files-found: error
+  publish:
+    if: (github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    needs: pack
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
