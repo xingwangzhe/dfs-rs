@@ -1,0 +1,21 @@
+[package]
+name = "dfs-rs"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "3.17.0", default-features = false, features = ["napi8", "dyn-symbols"] }
+napi-derive = "3.8.0"
+
+[build-dependencies]
+napi-build = "2.7.0"
+
+[profile.release]
+strip = "symbols"
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,44 @@
+{
+  "name": "@xingwangzhe/dfs-rs",
+  "version": "0.1.0",
+  "description": "Iterative Rust DFS and weak components for Uint32 CSR graphs. Native Node-API bindings for Node and Bun.",
+  "license": "MIT",
+  "author": "xingwangzhe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xingwangzhe/dfs-rs.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "files": [
+    "index.d.ts",
+    "index.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node test.js",
+    "benchmark": "node benchmark.js"
+  },
+  "optionalDependencies": {
+    "@xingwangzhe/dfs-rs-darwin-arm64": "0.1.0",
+    "@xingwangzhe/dfs-rs-darwin-x64": "0.1.0",
+    "@xingwangzhe/dfs-rs-linux-arm64-gnu": "0.1.0",
+    "@xingwangzhe/dfs-rs-linux-x64-gnu": "0.1.0",
+    "@xingwangzhe/dfs-rs-linux-x64-musl": "0.1.0",
+    "@xingwangzhe/dfs-rs-win32-x64-msvc": "0.1.0"
+  }
+}

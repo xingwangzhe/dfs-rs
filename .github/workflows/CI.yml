@@ -1,0 +1,95 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish all seven packages via npm trusted publishing"
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: ubuntu-24.04, target: x86_64-unknown-linux-gnu, abi: linux-x64-gnu}
+          - {host: ubuntu-24.04, target: x86_64-unknown-linux-musl, abi: linux-x64-musl}
+          - {host: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, abi: linux-arm64-gnu}
+          - {host: windows-latest, target: x86_64-pc-windows-msvc, abi: win32-x64-msvc}
+          - {host: macos-15-intel, target: x86_64-apple-darwin, abi: darwin-x64}
+          - {host: macos-latest, target: aarch64-apple-darwin, abi: darwin-arm64}
+    runs-on: ${{ matrix.host }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+          components: rustfmt, clippy
+      - if: matrix.abi == 'linux-x64-gnu'
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --release -- -D warnings
+      - if: matrix.abi == 'linux-x64-musl'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: node scripts/build.js ${{ matrix.target }}
+      - if: matrix.abi != 'linux-x64-musl'
+        run: node test.js
+      - if: matrix.abi == 'linux-x64-musl'
+        run: docker run --rm -v "$PWD:/pkg:ro" -w /pkg node:24-alpine node test.js
+      - if: matrix.abi == 'linux-x64-gnu'
+        uses: oven-sh/setup-bun@v2.2.0
+      - if: matrix.abi == 'linux-x64-gnu'
+        run: bun test.js
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: native-${{ matrix.abi }}
+          path: dfs-rs.${{ matrix.abi }}.node
+          if-no-files-found: error
+  pack:
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          pattern: native-*
+          merge-multiple: true
+      - run: node scripts/pack.js
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: npm-tarballs
+          path: '*.tgz'
+          if-no-files-found: error
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: pack
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          name: npm-tarballs
+      - run: |
+          npm install -g npm@11.15.0
+          for pkg in xingwangzhe-dfs-rs-{linux,darwin,win32}-*.tgz; do
+            npm publish "$pkg" --provenance --access public
+          done
+          npm publish xingwangzhe-dfs-rs-[0-9]*.tgz --provenance --access public
