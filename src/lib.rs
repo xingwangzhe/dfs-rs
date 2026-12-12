@@ -26,26 +26,29 @@ fn walk(o: &[u32], a: &[u32], s: f64) -> Result<Vec<u32>> {
     if s.fract() != 0. || s < 0. || s >= n as f64 {
         return Err(invalid("start must be an integer in [0, n)"));
     }
-    let mut seen = vec![false; n];
-    let mut order = Vec::new();
-    let mut stack = Vec::new();
+    let mut flags = vec![0u64; n.div_ceil(64)];
+    let mut order = Vec::with_capacity(n.min(32768));
+    let mut stack = Vec::with_capacity(n.min(1024));
     let mut x = s as usize;
     loop {
-        seen[x] = true;
+        flags[x >> 6] |= 1 << (x & 63);
         order.push(x as u32);
-        stack.push((o[x], o[x + 1]));
+        let mut row = &a[o[x] as usize..o[x + 1] as usize];
         loop {
-            let Some((cursor, end)) = stack.last_mut() else {
-                return Ok(order);
-            };
-            if cursor == end {
-                stack.pop();
-                continue;
-            }
-            x = a[*cursor as usize] as usize;
-            *cursor += 1;
-            if !seen[x] {
+            if let Some(pos) = row.iter().position(|&y| {
+                let y = y as usize;
+                flags[y >> 6] & (1 << (y & 63)) == 0
+            }) {
+                x = row[pos] as usize;
+                // A row exhausted at descent needs no return frame.
+                if pos + 1 < row.len() {
+                    stack.push(&row[pos + 1..]);
+                }
                 break;
+            } else if let Some(prev) = stack.pop() {
+                row = prev;
+            } else {
+                return Ok(order);
             }
         }
     }

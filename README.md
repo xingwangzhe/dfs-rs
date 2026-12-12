@@ -34,7 +34,7 @@ Push and PR runs test and pack only. Download npm-tarballs and verify their hash
 
 ### CSR comparison on FriendLinks
 
-A separate Rust-only harness used the same 31,733 vertices and 67,224 undirected edges (134,448 row entries) as the FriendLinks fixture. Each of three release-mode runs rotated the method order over 30 starting vertices after three warmups. Each measured traversal visited 29,250 vertices. Timings below are medians of the three run medians, in microseconds, on one i7-1260P; no JS binding overhead is included.
+A separate Rust-only harness at the pre-optimization baseline (cd2a94c) used the same 31,733 vertices and 67,224 undirected edges (134,448 row entries) as the FriendLinks fixture. Each of three release-mode runs rotated the method order over 30 starting vertices after three warmups. Each measured traversal visited 29,250 vertices. Timings below are medians of the three run medians, in microseconds, on one i7-1260P; no JS binding overhead is included.
 
 | Operation | CSR cursor | petgraph 0.8.3 Csr + Dfs |
 |---|---:|---:|
@@ -43,3 +43,9 @@ A separate Rust-only harness used the same 31,733 vertices and 67,224 undirected
 | Prepare + first traversal | 1015.9 | 2944.9 |
 
 The cursor copies and validates the arrays for reuse. The petgraph adapter expands and sorts rows for `Csr::from_sorted_edges`, restoring isolated nodes. Its reachable sets matched but its order differed for all 30 starts, so it cannot replace recursive-order traversal as tested. The steady-state cursor medians ranged from 805.6 to 939.5 µs; petgraph ranged from 883.4 to 1012.9 µs. The intervals overlap. The stronger reason to avoid conversion is the different order and setup cost. This comparison is distinct from the synthetic JS benchmark above.
+
+### Native A/B after the cursor comparison
+
+The optimized traversal packs visited bits into u64 words, searches neighbor slices and skips exhausted return frames. On the same fixture, five paired rounds of 30 starts (one warmup round, alternating call order) verified identical preorders against cd2a94c. Reusing each graph, the median of paired reductions in round p50 latency was 18.5% for Node 26.15.0 (baseline p50 range 1.125–1.216 ms; new 0.916–1.012 ms) and 15.3% for Bun 1.4.5 (1.061–1.108 ms; new 0.902–0.919 ms). This measures traversal including the binding, not whole-site build speed.
+
+To reproduce with local builds, run `node scripts/compare.js graph.bin /absolute/base.node /absolute/candidate.node` or use Bun. The binary fixture is native-endian Uint32 words: vertex count, n+1 offsets, then neighbor IDs. The measured graph SHA-256 was `c558fd5148c5d11904ecf9cec013b7696af2bccd89283b0b02ba3c63de89e687`.

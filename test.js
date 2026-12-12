@@ -71,3 +71,9 @@ const order = dfsTraversal(o, a, 0);
 assert.equal(order.length, n);
 assert.ok(order.every((v, i) => v === i));
 console.log("OK: 203 graph oracles, malformed CSR/start, 100k chain");
+// Bit boundaries, non-empty suspended rows and a back-edge crossing word 64.
+for (const n of [63, 64, 65, 127, 128, 129]) {
+  const rows = Array.from({ length: n }, (_, i) => [(i + 1) % n, n - 1, i, 0]);
+  check(rows);
+}
+console.log("OK: 6 bit-boundary graphs at every start");
