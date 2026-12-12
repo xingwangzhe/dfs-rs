@@ -4,14 +4,14 @@ const n = Number(process.argv[2] ?? 50000);
 if (!Number.isInteger(n) || n < 1 || n > 5000000) throw Error("size must be in [1,5000000]");
 const o = Uint32Array.from({ length: n + 1 }, (_, i) => i * 4);
 const a = Uint32Array.from({ length: n * 4 }, (_, i) => ((i >>> 2) + [1, 17, 211, 997][i % 4]) % n);
-function js(s) {
+function js(s: number) {
   const seen = new Uint8Array(n),
     path = new Uint32Array(n),
     cursor = new Uint32Array(n),
     order = new Uint32Array(n);
   let top = 0,
     k = 0;
-  function push(x) {
+  function push(x: number) {
     seen[x] = 1;
     path[top] = x;
     cursor[top++] = o[x];
@@ -32,8 +32,8 @@ function js(s) {
 const init = performance.now(),
   g = createDfsGraph(o, a),
   initMs = performance.now() - init;
-const methods = [js, (s) => dfsTraversal(o, a, s), (s) => g.traversal(s)],
-  samples = methods.map(() => []);
+const methods = [js, (s: number) => dfsTraversal(o, a, s), (s: number) => g.traversal(s)],
+  samples: number[][] = methods.map(() => []);
 for (let t = 0; t < 18; t++) {
   const s = (t * 877) % n,
     expected = js(s);

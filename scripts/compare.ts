@@ -7,14 +7,14 @@ const v = new Uint32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
 const n = v[0],
   o = v.subarray(1, n + 2),
   a = v.subarray(n + 2);
-const [old, newer] = [req(process.argv[3]), req(process.argv[4])].map((m) =>
+const [old, newer]: import("../index.js").DfsGraph[] = [req(process.argv[3]), req(process.argv[4])].map((m) =>
   m.createDfsGraph(o, a),
 );
 const starts = Array.from({ length: 30 }, (_, i) => ((i + 4) * 997) % n);
-const med = (xs) => xs.slice().sort((x, y) => x - y)[xs.length >> 1];
+const med = (xs: number[]) => xs.slice().sort((x, y) => x - y)[xs.length >> 1];
 const timings = [];
 for (let pair = -1; pair < 5; pair++) {
-  const xs = [[], []];
+  const xs: number[][] = [[], []];
   for (const [i, s] of starts.entries()) {
     const results = [];
     for (const j of (pair + i) % 2 ? [0, 1] : [1, 0]) {

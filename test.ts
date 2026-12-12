@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createDfsGraph, dfsTraversal, connectedComponents } from "@xingwangzhe/dfs-rs";
-const u = (a) => new Uint32Array(a);
-function check(rows) {
+const u = (a: number | number[]) => typeof a === "number" ? new Uint32Array(a) : Uint32Array.from(a);
+function check(rows: number[][]) {
   const n = rows.length,
     o = u(n + 1),
     a = u(rows.flat());
@@ -12,8 +12,8 @@ function check(rows) {
   });
   const graph = createDfsGraph(o, a);
   for (let start = 0; start < n; start++) {
-    const vis = new Set();
-    function ref(x) {
+    const vis = new Set<number>();
+    function ref(x: number) {
       if (!vis.has(x)) {
         vis.add(x);
         rows[x].forEach(ref);
@@ -24,7 +24,7 @@ function check(rows) {
     assert.deepEqual(graph.traversal(start), u([...vis]));
   }
   const labels = u(n).fill(0xffffffff),
-    sizes = [];
+    sizes: number[] = [];
   for (let i = 0; i < n; i++) {
     if (labels[i] !== 0xffffffff) continue;
     let q = [i];
@@ -47,7 +47,7 @@ check([]);
 check([[], [0], [], [2, 3, 3]]);
 check([[1, 2], [2, 3], [], [0]]);
 let seed = 922;
-const rand = (n) => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n;
+const rand = (n: number) => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n;
 for (let t = 0; t < 200; t++) {
   const n = 1 + rand(25);
   check(Array.from({ length: n }, () => Array.from({ length: rand(8) }, () => rand(n))));

@@ -1,7 +1,8 @@
 import { readFileSync, copyFileSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-const pkg = (dir) => JSON.parse(readFileSync(dir + "/package.json"));
+interface Manifest { name: string; version: string; main: string; files: string[]; optionalDependencies: Record<string,string> }
+const pkg = (dir: string): Manifest => JSON.parse(readFileSync(dir + "/package.json", "utf8"));
 const root = pkg(".");
 const dirs = [];
 for (const [name, v] of Object.entries(root.optionalDependencies)) {
@@ -20,6 +21,6 @@ for (const dir of [...dirs, "."]) {
   const [packed] = JSON.parse(
     execFileSync("npm", ["pack", "./" + dir, "--ignore-scripts", "--json"], { encoding: "utf8" }),
   );
-  assert.ok(pkg(dir).files.every((f) => packed.files.some((item) => item.path === f)));
+  assert.ok(pkg(dir).files.every((f) => packed.files.some((item: {path:string}) => item.path === f)));
   console.log(packed.filename, packed.size, packed.integrity);
 }

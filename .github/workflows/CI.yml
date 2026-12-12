@@ -30,12 +30,19 @@ jobs:
       - uses: actions/setup-node@v7.0.0
         with:
           node-version: 24
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - run: bun run bridge
+      - run: git diff --exit-code -- index.js
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
           components: rustfmt, clippy
       - if: matrix.abi == 'linux-x64-gnu'
         run: |
+          bun install --cwd tooling --frozen-lockfile --ignore-scripts
+          bun run check
           cargo fmt --check
           cargo clippy --locked --release -- -D warnings
       - if: matrix.abi == 'linux-x64-musl'
@@ -49,15 +56,13 @@ jobs:
             cp target/x86_64-unknown-linux-musl/release/libdfs_rs.so dfs-rs.linux-x64-musl.node
           '
       - if: matrix.abi != 'linux-x64-musl'
-        run: node scripts/build.js ${{ matrix.target }}
+        run: bun scripts/build.ts ${{ matrix.target }}
       - if: matrix.abi != 'linux-x64-musl'
-        run: node test.js
+        run: node test.ts
       - if: matrix.abi == 'linux-x64-musl'
-        run: docker run --rm -v "$PWD:/pkg:ro" -w /pkg node:24-alpine node test.js
+        run: docker run --rm -v "$PWD:/pkg:ro" -w /pkg node:24-alpine node test.ts
       - if: matrix.abi == 'linux-x64-gnu'
-        uses: oven-sh/setup-bun@v2.2.0
-      - if: matrix.abi == 'linux-x64-gnu'
-        run: bun test.js
+        run: bun test.ts
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: native-${{ matrix.abi }}
@@ -75,7 +80,12 @@ jobs:
         with:
           pattern: native-*
           merge-multiple: true
-      - run: node scripts/pack.js
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - run: bun run bridge
+      - run: node scripts/pack.ts
+      - run: node scripts/smoke.ts
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: npm-tarballs

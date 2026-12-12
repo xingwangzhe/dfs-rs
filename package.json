@@ -29,9 +29,11 @@
     }
   },
   "scripts": {
-    "build": "node scripts/build.js",
-    "test": "node test.js",
-    "benchmark": "node benchmark.js"
+    "check": "bun tooling/node_modules/typescript/bin/tsc -p tooling/tsconfig.json",
+    "bridge": "bun build src/index.ts --target=node --format=esm --outfile=index.js",
+    "build": "bun run bridge && bun scripts/build.ts",
+    "test": "node test.ts",
+    "benchmark": "node benchmark.ts"
   },
   "optionalDependencies": {
     "@xingwangzhe/dfs-rs-darwin-arm64": "0.1.0",

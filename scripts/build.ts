@@ -1,19 +1,21 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, readFileSync } from "node:fs";
 const host = execFileSync("rustc", ["-vV"], { encoding: "utf8" })
-  .match(/^host: (.+)$/m)[1]
+  .match(/^host: (.+)$/m)?.[1]
   .trim();
+if (!host) throw Error("Cannot identify rustc host");
 const target = process.argv[2] ?? host;
-const suffix = {
+const targets: Record<string,string> = {
   "x86_64-unknown-linux-gnu": "linux-x64-gnu",
   "x86_64-unknown-linux-musl": "linux-x64-musl",
   "aarch64-unknown-linux-gnu": "linux-arm64-gnu",
   "x86_64-apple-darwin": "darwin-x64",
   "aarch64-apple-darwin": "darwin-arm64",
   "x86_64-pc-windows-msvc": "win32-x64-msvc",
-}[target];
+};
+const suffix = targets[target];
 if (!suffix) throw Error("Unsupported target: " + target);
-const env = { ...process.env };
+const env: NodeJS.ProcessEnv = { ...process.env };
 if (target.endsWith("-musl")) {
   if (host !== target && !env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER) {
     throw Error("Build on Alpine or set a complete musl linker with libgcc_s (see CI.yml)");
@@ -30,7 +32,7 @@ execFileSync(
   ["build", "--locked", "--release", ...(target === host ? [] : ["--target", target])],
   { env, stdio: "inherit" },
 );
-const output = JSON.parse(readFileSync("npm/" + suffix + "/package.json")).main;
+const output = JSON.parse(readFileSync("npm/" + suffix + "/package.json", "utf8")).main;
 copyFileSync(
   (env.CARGO_TARGET_DIR || "target") +
     "/" +
