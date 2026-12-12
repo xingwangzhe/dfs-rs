@@ -4,3 +4,11 @@
 *.tgz
 tooling/node_modules/
 /.fast/
+
+/node_modules
+/dfs-rs.wasi.cjs
+/dfs-rs.wasm32-wasi.wasm
+/wasi-worker.mjs
+/npm/wasm32-wasi/*.cjs
+/npm/wasm32-wasi/*.wasm
+/npm/wasm32-wasi/*.mjs

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish all seven packages via npm trusted publishing"
+        description: "Publish all fifteen packages via npm trusted publishing"
         required: true
         type: boolean
         default: false
@@ -25,17 +25,20 @@ jobs:
           - {host: windows-latest, target: x86_64-pc-windows-msvc, abi: win32-x64-msvc}
           - {host: macos-15-intel, target: x86_64-apple-darwin, abi: darwin-x64}
           - {host: macos-latest, target: aarch64-apple-darwin, abi: darwin-arm64}
+          - {host: windows-latest, target: i686-pc-windows-msvc, abi: win32-ia32-msvc}
+          - {host: windows-11-arm, target: aarch64-pc-windows-msvc, abi: win32-arm64-msvc}
+          - {host: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, abi: linux-arm64-musl}
     runs-on: ${{ matrix.host }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.0.0
         with:
           node-version: 24
-      - uses: oven-sh/setup-bun@v2.2.0
+      - if: matrix.abi == 'linux-x64-gnu'
+        uses: oven-sh/setup-bun@v2.2.0
         with:
           bun-version: '1.4.5'
-      - run: bun run bridge
-      - run: git diff --exit-code -- index.js
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -44,23 +47,30 @@ jobs:
         run: |
           bun install --cwd tooling --frozen-lockfile --ignore-scripts
           bun run check
+          bun run bridge
+          git diff --exit-code -- index.js
           cargo fmt --check
           cargo clippy --locked --release -- -D warnings
-      - if: matrix.abi == 'linux-x64-musl'
+      - if: endsWith(matrix.abi, '-musl')
         # Ubuntu musl-gcc lacks a matching libgcc_s for dynamic Rust cdylibs.
         # Build with the Alpine toolchain, then load in a fresh Node Alpine image.
         run: |
           docker run --rm -v "$PWD:/pkg" -w /pkg rust:alpine sh -ec '
             apk add --no-cache build-base
-            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=-crt-static"
-            cargo build --release --locked --target x86_64-unknown-linux-musl
-            cp target/x86_64-unknown-linux-musl/release/libdfs_rs.so dfs-rs.linux-x64-musl.node
+            export RUSTFLAGS="-C target-feature=-crt-static"
+            cargo build --release --locked --target ${{ matrix.target }}
+            cp target/${{ matrix.target }}/release/libdfs_rs.so dfs-rs.${{ matrix.abi }}.node
           '
-      - if: matrix.abi != 'linux-x64-musl'
-        run: bun scripts/build.ts ${{ matrix.target }}
-      - if: matrix.abi != 'linux-x64-musl'
+      - if: ${{ !endsWith(matrix.abi, '-musl') }}
+        run: node scripts/build.ts ${{ matrix.target }}
+      - if: matrix.abi == 'win32-ia32-msvc'
+        uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          architecture: x86
+      - if: ${{ !endsWith(matrix.abi, '-musl') }}
         run: node test.ts
-      - if: matrix.abi == 'linux-x64-musl'
+      - if: endsWith(matrix.abi, '-musl')
         run: docker run --rm -v "$PWD:/pkg:ro" -w /pkg node:24-alpine node test.ts
       - if: matrix.abi == 'linux-x64-gnu'
         run: bun test.ts
@@ -69,8 +79,93 @@ jobs:
           name: native-${{ matrix.abi }}
           path: dfs-rs.${{ matrix.abi }}.node
           if-no-files-found: error
+  cross:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: armv7-unknown-linux-gnueabihf, abi: linux-arm-gnueabihf}
+          - {target: aarch64-linux-android, abi: android-arm64, machine: AArch64}
+          - {target: armv7-linux-androideabi, abi: android-arm-eabi, machine: ARM}
+          - {target: wasm32-wasip1-threads, abi: wasm32-wasi}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - if: matrix.abi != 'linux-arm-gnueabihf'
+        run: |
+          bun install --cwd tooling --frozen-lockfile --ignore-scripts
+          ln -s tooling/node_modules node_modules
+      - if: startsWith(matrix.abi, 'android-')
+        run: |
+          export ANDROID_NDK_LATEST_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          tooling/node_modules/.bin/napi build --platform --binary-only --release --target ${{ matrix.target }}
+          file=dfs-rs.${{ matrix.abi }}.node
+          readelf -h "$file" | grep -E 'Machine: +${{ matrix.machine }}$'
+          nm -D "$file" | grep -w napi_register_module_v1
+      - if: matrix.abi == 'wasm32-wasi'
+        run: |
+          tooling/node_modules/.bin/napi build --platform --release --target wasm32-wasip1-threads --output-dir target/wasi --no-root-dts
+          cp target/wasi/{dfs-rs.wasi.cjs,dfs-rs.wasm32-wasi.wasm,wasi-worker.mjs} .
+          NAPI_RS_FORCE_WASI=true node test.ts
+      - if: matrix.abi == 'linux-arm-gnueabihf'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm
+      - if: matrix.abi == 'linux-arm-gnueabihf'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabihf
+          export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc
+          node scripts/build.ts ${{ matrix.target }}
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/pkg:ro" -w /pkg node:22-bookworm node test.ts
+      - run: git diff --exit-code -- Cargo.lock index.js index.d.ts
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: native-${{ matrix.abi }}
+          path: |
+            dfs-rs.*.node
+            dfs-rs.wasi.cjs
+            dfs-rs.wasm32-wasi.wasm
+            wasi-worker.mjs
+          if-no-files-found: error
+  freebsd:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cross-platform-actions/action@v1.8.0
+        with:
+          operating_system: freebsd
+          version: '15.0'
+          memory: 8G
+          cpu_count: 3
+          shell: bash
+          run: |
+            set -eu
+            sudo pkg install -y curl node
+            curl -fsSL https://sh.rustup.rs -o rustup.sh
+            sh rustup.sh -y --profile minimal --default-toolchain stable
+            source "$HOME/.cargo/env"
+            export CARGO_TARGET_DIR="$HOME/dfs-target"
+            node scripts/build.ts
+            node test.ts
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: native-freebsd-x64
+          path: dfs-rs.freebsd-x64.node
+          if-no-files-found: error
   pack:
-    needs: native
+    needs: [native, cross, freebsd]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
@@ -87,6 +182,10 @@ jobs:
       - run: bun run bridge
       - run: node scripts/pack.ts
       - run: node scripts/smoke.ts
+      - run: |
+          mkdir release
+          cp ./*.tgz release/
+          node scripts/release.ts
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: npm-tarballs
@@ -113,26 +212,17 @@ jobs:
         with:
           name: npm-tarballs
           path: release
-      - name: Validate the release ref and seven tarballs
+      - name: Validate the release ref and fifteen tarballs
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
           version="$(node -p 'require("./package.json").version')"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             test "$GITHUB_REF_NAME" = "v$version"
           fi
-          shopt -s nullglob
-          natives=(release/xingwangzhe-dfs-rs-{linux,darwin,win32}-*.tgz)
-          roots=(release/xingwangzhe-dfs-rs-[0-9]*.tgz)
-          test "${#natives[@]}" = 6
-          test "${#roots[@]}" = 1
-          for archive in "${natives[@]}" "${roots[@]}"; do
-            test "$(tar -xOzf "$archive" package/package.json | jq -r .version)" = "$version"
-          done
-      - name: Trusted publish (native packages before the main package)
+          node scripts/release.ts
+      - name: Trusted publish (all platform packages before the main package)
         run: |
           test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
           unset NODE_AUTH_TOKEN NPM_TOKEN
           npm install -g npm@12.2.3
-          for pkg in release/xingwangzhe-dfs-rs-{linux,darwin,win32}-*.tgz release/xingwangzhe-dfs-rs-[0-9]*.tgz; do
-            npm publish "./$pkg" --ignore-scripts --registry=https://registry.npmjs.org --provenance --access public
-          done
+          node scripts/release.ts --publish

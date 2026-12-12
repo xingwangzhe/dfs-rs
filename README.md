@@ -28,9 +28,28 @@ The implementation uses CSR directly instead of converting to petgraph 0.8.3. It
 
 ## Distribution
 
-CI.yml builds the six listed platform packages (Linux x64 glibc / musl, Linux arm64 glibc, macOS x64 / arm64, Windows x64 MSVC). Linux glibc builds target modern systems; older glibc hosts may need to compile locally. The ESM loader uses createRequire only to load the native binary.
+The [NAPI-RS template](https://github.com/napi-rs/package-template) matrix contains 13 native targets and one WASI package. The ESM loader selects by OS, CPU and Linux libc. An absent native package can fall back to an explicitly installed WASI package. A native load error is not silently swallowed.
 
-Push and PR runs test and pack only. Download npm-tarballs and verify their hashes. First release: an authorized npm maintainer must publish the six platform tarballs first and the root tarball last. Configure npm trusted publishing for all seven existing packages, owner xingwangzhe, repo dfs-rs, workflow CI.yml. Later releases require updating Cargo.toml, Cargo.lock, the seven manifests and the exact optional dependency pins, then manually dispatching CI.yml on main with publish enabled. Never commit credentials.
+| Platform | Targets | CI verification |
+| --- | --- | --- |
+| Linux | x64 and arm64, each glibc + musl | Node, with Alpine for musl; Bun on x64 GNU |
+| Linux | armv7 glibc hard-float | Node 22 under QEMU |
+| macOS | x64, arm64 | Node |
+| Windows | x64, ia32, arm64 MSVC | Node (22 on ia32) |
+| FreeBSD | x64 | FreeBSD 15 VM, Node |
+| Android | arm64, arm EABI | NDK cross-build, ELF architecture and Node-API symbol check; no device run |
+| WASI | wasm32-wasip1-threads | Node, forced WASI; not a browser bundle |
+
+The optional WASI package declares `cpu: ["wasm32"]`. To use it in a separate Node project:
+
+```sh
+npm install --cpu=wasm32 @xingwangzhe/dfs-rs@0.1.1 @xingwangzhe/dfs-rs-wasm32-wasi@0.1.1
+NAPI_RS_FORCE_WASI=true node --input-type=module -e 'import {dfsTraversal} from "@xingwangzhe/dfs-rs"; console.log(dfsTraversal(Uint32Array.of(0,1,1),Uint32Array.of(1),0))'
+```
+
+This uses the official CLI-generated CommonJS WASI loader and its ESM thread worker. Only that package needs the runtime dependencies. For a local Linux build, install tooling as above, add the Rust target with `rustup target add wasm32-wasip1-threads` and follow the cross job in CI.yml. Its node_modules link assumes a clean checkout.
+
+PR and ordinary branch builds only test and pack. Configure trusted publishing for **each** of the 15 packages (owner xingwangzhe, repo dfs-rs, workflow CI.yml). New package names need separate npm onboarding. Release only a matching vX.Y.Z tag on main history or dispatch CI.yml on main with publishing enabled. Keep Cargo.toml, Cargo.lock, every package version and optional pin synchronized. CI publishes platform archives first and the root last, with provenance. For a partial release, retry the failed job with the original artifacts; it skips existing versions only if the SHA-512 integrity matches and registry attestation metadata is present. A rebuilt non-identical tarball fails closed.
 
 ### CSR comparison on FriendLinks
 

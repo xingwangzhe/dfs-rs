@@ -1,0 +1,28 @@
+{
+  "name": "@xingwangzhe/dfs-rs-android-arm-eabi",
+  "version": "0.1.1",
+  "description": "Iterative Rust DFS and weak components for Uint32 CSR graphs. Native Node-API bindings for Node and Bun.",
+  "license": "MIT",
+  "author": "xingwangzhe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xingwangzhe/dfs-rs.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "main": "dfs-rs.android-arm-eabi.node",
+  "files": [
+    "dfs-rs.android-arm-eabi.node"
+  ],
+  "os": [
+    "android"
+  ],
+  "cpu": [
+    "arm"
+  ]
+}

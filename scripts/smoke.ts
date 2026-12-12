@@ -14,6 +14,13 @@ try {
   for (const runtime of ["node","bun"]) {
     execFileSync(runtime, ["test.ts"], {cwd,stdio:"inherit"});
   }
+  // Use a fresh tree: no local native addon can accidentally satisfy the test.
+  const wasm = mkdtempSync(resolve(cwd, "wasi-"));
+  writeFileSync(resolve(wasm, "package.json"), JSON.stringify({private:true,type:"module"}));
+  copyFileSync("test.ts",resolve(wasm,"test.ts"));
+  execFileSync("npm", ["install","--cpu=wasm32","--ignore-scripts","--no-audit","--no-fund",
+    pins[0], resolve(`xingwangzhe-dfs-rs-wasm32-wasi-${version}.tgz`)], {cwd:wasm,stdio:"inherit"});
+  execFileSync("node", ["test.ts"], {cwd:wasm,stdio:"inherit",env:{...process.env,NAPI_RS_FORCE_WASI:"true"}});
 } finally {
   rmSync(cwd,{recursive:true,force:true});
 }

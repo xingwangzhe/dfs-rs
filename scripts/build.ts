@@ -11,16 +11,22 @@ const targets: Record<string,string> = {
   "aarch64-unknown-linux-gnu": "linux-arm64-gnu",
   "x86_64-apple-darwin": "darwin-x64",
   "aarch64-apple-darwin": "darwin-arm64",
+  "armv7-unknown-linux-gnueabihf": "linux-arm-gnueabihf",
+  "aarch64-unknown-linux-musl": "linux-arm64-musl",
+  "x86_64-unknown-freebsd": "freebsd-x64",
+  "aarch64-pc-windows-msvc": "win32-arm64-msvc",
+  "i686-pc-windows-msvc": "win32-ia32-msvc",
   "x86_64-pc-windows-msvc": "win32-x64-msvc",
 };
 const suffix = targets[target];
 if (!suffix) throw Error("Unsupported target: " + target);
 const env: NodeJS.ProcessEnv = { ...process.env };
 if (target.endsWith("-musl")) {
-  if (host !== target && !env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER) {
+  const key = "CARGO_TARGET_" + target.toUpperCase().replaceAll("-", "_");
+  if (host !== target && !env[key + "_LINKER"]) {
     throw Error("Build on Alpine or set a complete musl linker with libgcc_s (see CI.yml)");
   }
-  env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS = "-C target-feature=-crt-static";
+  env[key + "_RUSTFLAGS"] = "-C target-feature=-crt-static";
 }
 const lib = target.includes("windows")
   ? "dfs_rs.dll"

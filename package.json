@@ -1,6 +1,6 @@
 {
   "name": "@xingwangzhe/dfs-rs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Iterative Rust DFS and weak components for Uint32 CSR graphs. Native Node-API bindings for Node and Bun.",
   "license": "MIT",
   "author": "xingwangzhe",
@@ -36,11 +36,38 @@
     "benchmark": "node benchmark.ts"
   },
   "optionalDependencies": {
-    "@xingwangzhe/dfs-rs-darwin-arm64": "0.1.0",
-    "@xingwangzhe/dfs-rs-darwin-x64": "0.1.0",
-    "@xingwangzhe/dfs-rs-linux-arm64-gnu": "0.1.0",
-    "@xingwangzhe/dfs-rs-linux-x64-gnu": "0.1.0",
-    "@xingwangzhe/dfs-rs-linux-x64-musl": "0.1.0",
-    "@xingwangzhe/dfs-rs-win32-x64-msvc": "0.1.0"
+    "@xingwangzhe/dfs-rs-android-arm-eabi": "0.1.1",
+    "@xingwangzhe/dfs-rs-android-arm64": "0.1.1",
+    "@xingwangzhe/dfs-rs-darwin-arm64": "0.1.1",
+    "@xingwangzhe/dfs-rs-darwin-x64": "0.1.1",
+    "@xingwangzhe/dfs-rs-freebsd-x64": "0.1.1",
+    "@xingwangzhe/dfs-rs-linux-arm-gnueabihf": "0.1.1",
+    "@xingwangzhe/dfs-rs-linux-arm64-gnu": "0.1.1",
+    "@xingwangzhe/dfs-rs-linux-arm64-musl": "0.1.1",
+    "@xingwangzhe/dfs-rs-linux-x64-gnu": "0.1.1",
+    "@xingwangzhe/dfs-rs-linux-x64-musl": "0.1.1",
+    "@xingwangzhe/dfs-rs-wasm32-wasi": "0.1.1",
+    "@xingwangzhe/dfs-rs-win32-arm64-msvc": "0.1.1",
+    "@xingwangzhe/dfs-rs-win32-ia32-msvc": "0.1.1",
+    "@xingwangzhe/dfs-rs-win32-x64-msvc": "0.1.1"
+  },
+  "napi": {
+    "binaryName": "dfs-rs",
+    "targets": [
+      "x86_64-pc-windows-msvc",
+      "x86_64-apple-darwin",
+      "x86_64-unknown-linux-gnu",
+      "x86_64-unknown-linux-musl",
+      "aarch64-unknown-linux-gnu",
+      "i686-pc-windows-msvc",
+      "armv7-unknown-linux-gnueabihf",
+      "aarch64-apple-darwin",
+      "aarch64-linux-android",
+      "x86_64-unknown-freebsd",
+      "aarch64-unknown-linux-musl",
+      "aarch64-pc-windows-msvc",
+      "armv7-linux-androideabi",
+      "wasm32-wasip1-threads"
+    ]
   }
 }

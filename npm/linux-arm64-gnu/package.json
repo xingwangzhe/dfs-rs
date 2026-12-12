@@ -1,6 +1,6 @@
 {
   "name": "@xingwangzhe/dfs-rs-linux-arm64-gnu",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Iterative Rust DFS and weak components for Uint32 CSR graphs. Native Node-API bindings for Node and Bun.",
   "license": "MIT",
   "author": "xingwangzhe",
