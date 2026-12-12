@@ -134,5 +134,5 @@ jobs:
           unset NODE_AUTH_TOKEN NPM_TOKEN
           npm install -g npm@12.2.3
           for pkg in release/xingwangzhe-dfs-rs-{linux,darwin,win32}-*.tgz release/xingwangzhe-dfs-rs-[0-9]*.tgz; do
-            npm publish "$pkg" --ignore-scripts --registry=https://registry.npmjs.org --provenance --access public
+            npm publish "./$pkg" --ignore-scripts --registry=https://registry.npmjs.org --provenance --access public
           done
